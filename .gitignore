@@ -1,0 +1,50 @@
+# ── SQLite database (auto-created on first run — do not commit) ──
+*.db
+*.db-shm
+*.db-wal
+
+# ── Python ────────────────────────────────────────────────────────
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# ── MCP debug log ─────────────────────────────────────────────────
+mcp_debug.log
+*.log
+
+# ── .NET build output ─────────────────────────────────────────────
+bin/
+obj/
+*.user
+.vs/
+*.suo
+*.userosscache
+*.sln.docstates
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# ── Secrets — never commit these ──────────────────────────────────
+.env
+.env.local
+*.env
+secrets.json
+appsettings.Development.json
+
+# ── OS files ──────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE ───────────────────────────────────────────────────────────
+.idea/
+*.swp
+*.swo
