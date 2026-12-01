@@ -1,246 +1,125 @@
 # AI Hearing Device Support Assistant
 
-> An Agentic AI system that connects **Claude Desktop** to a live **.NET 8 Web API + EF Core + SQLite** database using the **Model Context Protocol (MCP)**.
-> Audiologists type plain English — Claude calls the right tools, queries live patient data, and takes automated actions.
+**Ask questions about hearing-aid patients and devices in plain English. Claude calls real tools, reads a live database, and takes actions such as booking appointments and creating support tickets.**
+
+Built with the **Model Context Protocol (MCP)**, a **.NET 8 Web API**, **Entity Framework Core** and **SQLite**.
+All patient data is **synthetic**. No real patient data is used.
 
 ---
 
-## Quick Start — Clone and Run
+## The problem
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/YOUR_USERNAME/AI-Hearing-Device-Support-Assistant.git
-cd AI-Hearing-Device-Support-Assistant
-```
+Clinic staff normally click through several screens to find a patient, check a device's battery, see who is overdue for service, or book a follow-up.
+This project lets an audiologist simply type the question. Claude picks the right tool, queries the live clinic data, and answers.
 
-### Run the .NET API
+## Example
 
-```bash
-cd HearingAssistant.API
-dotnet run
-```
+> **You:** Which devices have battery below 15%?
+>
+> **Claude** (calls `get_low_battery_alerts` on the MCP server):
 
-The database (`hearing-assistant.db`) is **created and seeded automatically** on first run.
-25 patients and 40+ devices are inserted with no manual steps needed.
+| Device | Model | Side | Battery | Patient | Audiologist |
+|---|---|---|---|---|---|
+| D032 | Signia Pure Charge&Go AX 7 | Right | 13% | Anders Karlsson (P018) | Dr. Priya Nair |
+| D023 | Oticon More 1 miniRITE R | Left | 14% | Oskar Gustafsson (P014) | Dr. Michael Bauer |
 
-Verify at: **http://localhost:5000/swagger**
+The answer comes from the database, not from the model's memory. You can verify it by calling the same endpoint in Swagger.
 
-### Set up Python MCP Server
-
-```bash
-cd hearing-mcp
-
-# Create virtual environment
-python -m venv venv
-
-# Activate (Windows)
-venv\Scripts\activate
-
-# Activate (macOS/Linux)
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Test Layer 2 -> Layer 3 connection
-python test_chat.py
-```
-
-### Connect Claude Desktop
-
-Copy `claude_desktop_config.json` to your Claude Desktop config location and update the paths:
-
-**Windows:**
-```
-%APPDATA%\Claude\claude_desktop_config.json
-```
-OR (Windows Store version):
-```
-%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\claude_desktop_config.json
-```
-
-**macOS:**
-```
-~/Library/Application Support/Claude/claude_desktop_config.json
-```
-
-Update the paths in the config:
-```json
-{
-  "mcpServers": {
-    "hearing-assistant": {
-      "command": "C:\\Projects\\AI-Hearing-Device-Support-Assistant\\hearing-mcp\\venv\\Scripts\\python.exe",
-      "args": [
-        "C:\\Projects\\AI-Hearing-Device-Support-Assistant\\hearing-mcp\\server.py"
-      ]
-    }
-  }
-}
-```
-
-Restart Claude Desktop -> click **Chat** tab -> look for **hammer icon**.
+<!-- Add a screenshot here when you have one: ![Claude answering a battery question](docs/images/low-battery.png) -->
 
 ---
 
 ## Architecture
 
 ```
-Claude Desktop  (Layer 1 — AI Client)
-      |  MCP Protocol
-      v
-Python MCP Server  (Layer 2 — 10 tools)
-      |  HTTP REST
-      v
-ASP.NET Web API  (Layer 3 — .NET 8 + EF Core)
-      |  EF Core
-      v
-SQLite Database  (Layer 4 — auto-created)
+Claude Desktop / Claude Code        Layer 1: AI client
+        |  MCP protocol
+        v
+Python MCP server (10 tools)        Layer 2: translates tool calls into HTTP requests
+        |  HTTP REST
+        v
+ASP.NET Web API (.NET 8, EF Core)   Layer 3: business logic
+        |  EF Core
+        v
+SQLite database                     Layer 4: created and seeded automatically
 ```
 
----
+| Layer | Role | Where |
+|---|---|---|
+| 1. AI client | Understands the question, chooses a tool, writes the answer | Claude Desktop or Claude Code |
+| 2. MCP server | Exposes 10 tools to Claude and calls the API | `hearing-mcp/` |
+| 3. Web API | Patients, devices, battery and usage rules, appointments, tickets | `HearingAssistant.API/` |
+| 4. Database | 25 synthetic patients, 40+ devices, appointments and tickets | `hearing-assistant.db` (auto-created) |
 
-## The 10 MCP Tools
+The .NET API is a normal REST API with nothing AI-specific in it. The MCP server is a thin wrapper that lets Claude call the existing endpoints.
 
-| Tool | Endpoint | Purpose |
-|------|----------|---------|
-| `get_patient()` | GET /api/patients/{code} | Full patient profile |
-| `get_device_status()` | GET /api/devices/{code} | Active/faulty + alerts |
-| `get_battery_status()` | GET /api/devices/{code}/battery | Battery level + recommendation |
-| `get_low_battery_alerts()` | GET /api/devices/alerts/low-battery | Clinic-wide battery sweep |
-| `get_device_usage()` | GET /api/devices/{code}/usage | Daily wear hours + compliance |
-| `schedule_maintenance()` | POST /api/appointments | Book clinic appointment |
-| `create_support_ticket()` | POST /api/tickets/support | Log patient issue |
-| `get_upcoming_appointments()` | GET /api/appointments/upcoming | Clinic schedule |
-| `get_connectivity_issues()` | GET /api/devices/alerts/connectivity | Bluetooth fault sweep |
-| `get_maintenance_due()` | GET /api/devices/alerts/maintenance-due | Service overdue sweep |
+## The 10 tools
 
----
+| Tool | Purpose |
+|---|---|
+| `get_patient` | Full patient profile |
+| `get_device_status` | Active or faulty, plus alerts |
+| `get_battery_status` | Battery level and recommendation |
+| `get_low_battery_alerts` | Clinic-wide battery sweep |
+| `get_device_usage` | Daily wear hours and compliance |
+| `schedule_maintenance` | Book a clinic appointment |
+| `create_support_ticket` | Log a patient issue |
+| `get_upcoming_appointments` | Clinic schedule |
+| `get_connectivity_issues` | Bluetooth fault sweep |
+| `get_maintenance_due` | Service overdue sweep |
 
-## Project Structure
-
-```
-AI-Hearing-Device-Support-Assistant/
-|
-+-- HearingAssistant.API/               .NET 8 Web API
-|   +-- Controllers/
-|   |   +-- PatientsController.cs
-|   |   +-- DevicesController.cs
-|   |   +-- TicketsController.cs
-|   +-- Models/
-|   |   +-- Patient.cs
-|   |   +-- Device.cs
-|   |   +-- Supporting.cs
-|   +-- Data/
-|   |   +-- HearingAssistantDbContext.cs   EF Core DbContext (6 tables)
-|   |   +-- HearingAssistantSeeder.cs      Seeds 25 patients + 40+ devices
-|   +-- HearingAssistant.API.csproj
-|   +-- Program.cs
-|   +-- appsettings.json
-|
-+-- hearing-mcp/                        Python MCP Server
-|   +-- server.py                       10 MCP tools
-|   +-- api_client.py                   HTTP wrapper for .NET API
-|   +-- test_chat.py                    Layer test + interactive AI chat
-|   +-- requirements.txt
-|
-+-- HearingAssistant.sln                Visual Studio solution
-+-- claude_desktop_config.json          Claude Desktop config template
-+-- .gitignore
-+-- README.md
-```
-
----
-
-## Prerequisites
-
-| Tool | Version | Check |
-|------|---------|-------|
-| .NET SDK | 8.0+ | `dotnet --version` |
-| Python | 3.10+ | `python --version` |
-| Claude Desktop | Latest | claude.ai/download |
-| Visual Studio | 2022 | or VS Code + C# kit |
-
----
-
-## Database — Auto-Created on First Run
-
-**No manual database setup needed.**
-
-When you run `dotnet run` for the first time:
-1. EF Core creates `hearing-assistant.db` automatically
-2. The seeder inserts 25 patients across Europe with realistic data
-3. 40+ hearing devices are created (Oticon, Phonak, Signia, Widex, ReSound)
-4. Appointments, tickets, and maintenance records are generated
-
-The database file is excluded from Git via `.gitignore`.
-Every developer who clones the repo gets a fresh database on first run.
-
----
-
-## Real Prompts to Try
+## Try these questions
 
 ```
 Get me the full profile for patient P001
-```
-
-```
-Which devices have critical battery below 15%?
-Create urgent support tickets for each one.
-```
-
-```
-Give me a morning clinic briefing — low battery devices,
-connectivity issues, and this week's appointments.
-```
-
-```
-Check the daily usage compliance for device D007.
-Does the patient need a follow-up call?
+Which devices have battery below 15%?
+Check daily usage compliance for device D007
+Which devices have Bluetooth connectivity issues?
+Which devices are overdue for maintenance?
+Create a High priority Battery support ticket for patient P002
+Book a maintenance appointment for P005 next Tuesday at 10:00 with Dr. Hansen, Main Clinic Room 3
 ```
 
 ---
 
-## Key Concept
+## What this project shows
 
-The .NET API is completely standard — nothing AI-specific.
-The MCP server is a Python wrapper that gives Claude a phone to call your existing endpoints.
+- **API design:** a documented REST API (Swagger) with Entity Framework Core and a seeded database
+- **MCP tool design:** tools with clear names, descriptions and parameters so an AI model can use them reliably
+- **Agentic AI with real actions:** the model reads data and also writes it (appointments, tickets)
+- **Safe demo data:** a synthetic dataset, which matters in a healthcare-like domain
+- **Testing and debugging across layers:** a test script for the Python-to-API link, and checks against Swagger for every answer
+- **Deployment:** a Dockerfile for the API (Render) and an HTTP version of the MCP server (Vercel)
+
+## Quick start
+
+```bash
+git clone https://github.com/varsha84/AI-Hearing-Device-Support-Assistant.git
+cd AI-Hearing-Device-Support-Assistant/HearingAssistant.API
+dotnet run
+```
+
+Open http://localhost:5000/swagger to see the API. The database is created and seeded on first run.
+
+Then set up the MCP server and connect Claude. The full Windows setup, config paths, deployment steps and troubleshooting are in **[docs/SETUP.md](docs/SETUP.md)**.
+
+## Tech stack
+
+ASP.NET Web API (.NET 8) · Entity Framework Core 8 · SQLite · Python (FastMCP) · Model Context Protocol · Claude (Anthropic) · Swagger / OpenAPI · Docker · Render · Vercel
+
+## Project structure
 
 ```
-Before MCP:  Human clicks button -> API -> Database
-After MCP:   Human types English -> Claude -> MCP -> API -> Database
+HearingAssistant.API/    .NET 8 Web API (controllers, models, seeder)
+hearing-mcp/             Local Python MCP server (10 tools)
+vercel-mcp/              The same tools over HTTP, for Vercel
+docs/SETUP.md            Full setup and troubleshooting
+Dockerfile               Builds the API for Render
 ```
 
----
+## License
 
-## Tech Stack
-
-- **ASP.NET Web API** (.NET 8)
-- **Entity Framework Core 8** + SQLite
-- **Python MCP Server** (FastMCP)
-- **Claude AI** (Anthropic)
-- **Swagger / OpenAPI**
-
----
-
-## Common Issues
-
-**Hammer icon not showing in Claude Desktop**
-- Check the config file path is correct for your OS
-- Use double backslashes `\\` in JSON on Windows
-- Fully quit Claude Desktop from system tray (not just close window)
-- Enable Developer Settings in Claude Desktop to read the connection log
-
-**spawn uv ENOENT error**
-- Use the full `python.exe` path in config instead of `uv`
-- Run `where python` in your venv terminal to get the exact path
-
-**Cowork vs Chat mode**
-- MCP tools only work in **Chat** mode
-- Click the Chat tab at the top of Claude Desktop
-
-**ConnectionRefusedError from Python**
-- The .NET API is not running on port 5000
-- Switch VS 2022 profile from IIS Express to **HearingAssistant.API** and press F5
+MIT
 
 ---
 
