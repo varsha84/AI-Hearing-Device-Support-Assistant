@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Hearing Device Support Assistant - Live Demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px; color: #1f2933; background: #f7f8fa; }
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  .sub { color: #52606d; margin-top: 0; }
+  .note { background: #fff7e0; border: 1px solid #f0d78c; border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; margin: 16px 0; }
+  .examples button { margin: 0 6px 6px 0; padding: 6px 10px; border: 1px solid #c3cad3; background: #fff; border-radius: 16px; cursor: pointer; font-size: 0.85rem; }
+  .examples button:hover { background: #eef2f7; }
+  form { display: flex; gap: 8px; margin: 14px 0; }
+  input { flex: 1; padding: 10px; font-size: 1rem; border: 1px solid #c3cad3; border-radius: 8px; }
+  .send { padding: 10px 18px; font-size: 1rem; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; cursor: pointer; }
+  .box { background: #fff; border: 1px solid #dde2e8; border-radius: 8px; padding: 14px; min-height: 80px; white-space: pre-wrap; line-height: 1.5; }
+  .tool { color: #52606d; font-size: 0.85rem; margin-top: 8px; }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+  <h1>AI Hearing Device Support Assistant</h1>
+  <p class="sub">Live demo. Ask a question about the clinic's (synthetic) patients and devices.</p>
+
+  <div class="note">
+    This web demo is a simplified preview: it reads live data from the .NET API using keyword rules.
+    The full natural-language version runs through Claude and MCP (see the
+    <a href="https://github.com/varsha84/AI-Hearing-Device-Support-Assistant" target="_blank">GitHub README</a>).
+    All data is synthetic. The first request can take up to a minute while the free server wakes up.
+  </div>
+
+  <div class="examples">
+    <button>Which devices have battery below 15%?</button>
+    <button>Which devices have Bluetooth connectivity issues?</button>
+    <button>Which devices are overdue for maintenance?</button>
+    <button>Show upcoming appointments</button>
+    <button>Tell me about patient P001</button>
+    <button>What is the status of device D007?</button>
+  </div>
+
+  <form id="form">
+    <input id="question" maxlength="300" placeholder="Type a question..." autocomplete="off">
+    <button class="send" type="submit">Ask</button>
+  </form>
+
+  <div class="box" id="answer">The answer will appear here.</div>
+  <div class="tool" id="tool"></div>
+
+<script>
+  const form = document.getElementById("form");
+  const input = document.getElementById("question");
+  const answerBox = document.getElementById("answer");
+  const toolBox = document.getElementById("tool");
+
+  async function ask(question) {
+    answerBox.textContent = "Thinking...";
+    toolBox.textContent = "";
+    try {
+      const response = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: question })
+      });
+      const data = await response.json();
+      answerBox.textContent = data.answer;
+      toolBox.textContent = "Data source: " + data.tool;
+    } catch (error) {
+      answerBox.textContent = "Something went wrong. Please try again in a moment.";
+    }
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (input.value.trim() !== "") ask(input.value);
+  });
+
+  document.querySelectorAll(".examples button").forEach(function (button) {
+    button.addEventListener("click", function () {
+      input.value = button.textContent;
+      ask(button.textContent);
+    });
+  });
+</script>
+</body>
+</html>

@@ -45,6 +45,9 @@ app.UseSwaggerUI(c =>
     c.DocumentTitle    = "AI Hearing Device Support Assistant — API";
     c.DefaultModelsExpandDepth(-1);
 });
+// Serve the demo page from the wwwroot folder (index.html)
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseCors("Open");
 app.MapControllers();
