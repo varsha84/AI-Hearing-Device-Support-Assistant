@@ -14,14 +14,14 @@ public static class HearingAssistantSeeder
             "Dr. Sofia Holm", "Dr. Michael Bauer",
             "Dr. Emma Walsh",  "Dr. James Carter", "Dr. Priya Nair"
         };
-        var brands = new[] { "Oticon", "Phonak", "Signia", "Widex", "ReSound" };
+        // Oticon and GN ReSound appear twice, so about 80% of devices are from these two brands.
+        // The list keeps 5 items on purpose: this keeps all other seeded numbers the same.
+        var brands = new[] { "Oticon", "GN ReSound", "Oticon", "GN ReSound", "Widex" };
         var modelsByBrand = new Dictionary<string, string[]>
         {
-            ["Oticon"]  = new[] { "More 1 miniRITE R", "Real 1 RITE", "Intent 1 miniRITE R" },
-            ["Phonak"]  = new[] { "Audeo Paradise P90", "Lumity L90-RT", "Audeo Sphere Infinio" },
-            ["Signia"]  = new[] { "AX 7 Styletto", "Pure Charge&Go AX 7", "Insio Charge&Go AX" },
-            ["Widex"]   = new[] { "Moment Sheer 440", "Moment RIC 10 D", "Evoke Fusion 2 440" },
-            ["ReSound"] = new[] { "OMNIA 9 RIC", "ONE 9 M&RIE", "LiNX Quattro 9" }
+            ["Oticon"]     = new[] { "More 1 miniRITE R", "Real 1 RITE", "Intent 1 miniRITE R" },
+            ["GN ReSound"] = new[] { "OMNIA 9 RIC", "ONE 9 M&RIE", "LiNX Quattro 9" },
+            ["Widex"]      = new[] { "Moment Sheer 440", "Moment RIC 10 D", "Evoke Fusion 2 440" }
         };
         var deviceTypes  = new[] { "RIC", "BTE", "RIC", "RIC", "ITE" };
         var diagnoses    = new[] {
