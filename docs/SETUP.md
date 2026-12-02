@@ -179,7 +179,7 @@ The customer never enters the kitchen. Claude never touches the database directl
 ### Layer 4 — SQLite Database (`hearing-assistant.db`)
 
 - **What it holds:** patients, devices, appointments, support tickets, service tickets and maintenance records (6 tables, defined in `HearingAssistantDbContext.cs`).
-- **Created automatically:** `EnsureCreated()` builds the file on first run and `HearingAssistantSeeder.cs` inserts 25 patients and 40+ devices (Oticon, Phonak, Signia, Widex, ReSound).
+- **Created automatically:** `EnsureCreated()` builds the file on first run and `HearingAssistantSeeder.cs` inserts 25 patients and 40+ devices (mostly Oticon and GN ReSound, plus some Widex).
 - **Where:** a single file next to the API. The path comes from `appsettings.json` (`Data Source=hearing-assistant.db`).
 - **Not in Git:** `*.db` files are excluded by `.gitignore`, so every developer gets a fresh database.
 
@@ -224,6 +224,9 @@ AI-Hearing-Device-Support-Assistant/
 |   |   +-- PatientsController.cs
 |   |   +-- DevicesController.cs
 |   |   +-- TicketsController.cs
+|   |   +-- AskController.cs          Free web demo: POST /api/ask (keyword rules, no AI)
+|   +-- wwwroot/
+|   |   +-- index.html                Live demo chat page (served at /)
 |   +-- Models/
 |   |   +-- Patient.cs
 |   |   +-- Device.cs
@@ -240,11 +243,6 @@ AI-Hearing-Device-Support-Assistant/
 |   +-- api_client.py                   HTTP wrapper for .NET API
 |   +-- test_chat.py                    Layer test + interactive AI chat
 |   +-- requirements.txt                (mcp pinned below version 2)
-|
-+-- vercel-mcp/                         Same 10 tools over HTTP, for Vercel
-|   +-- index.py
-|   +-- requirements.txt
-|   +-- vercel.json
 |
 +-- Dockerfile                          Builds the .NET API for Render
 +-- .dockerignore
@@ -275,7 +273,7 @@ AI-Hearing-Device-Support-Assistant/
 When you run `dotnet run` for the first time:
 1. EF Core creates `hearing-assistant.db` automatically
 2. The seeder inserts 25 patients across Europe with realistic data
-3. 40+ hearing devices are created (Oticon, Phonak, Signia, Widex, ReSound)
+3. 40+ hearing devices are created (mostly Oticon and GN ReSound, plus some Widex)
 4. Appointments, tickets, and maintenance records are generated
 
 The database file is excluded from Git via `.gitignore`.
@@ -315,35 +313,46 @@ If there is no tool call, the answer is not live data.
 
 ---
 
-## Deploy Online (Render + Vercel)
+## Deploy Online (Render)
 
-Vercel cannot run .NET, so the project is deployed in two parts:
+Only the .NET API is deployed online. It also serves the live demo page, so one host is enough.
 
 | Part | Host | What is used |
 |------|------|--------------|
-| .NET API + SQLite | Render (Docker, free tier) | `Dockerfile` in the repo root |
-| MCP server over HTTP | Vercel | `vercel-mcp/` folder |
+| .NET API + SQLite + demo page | Render (Docker, free tier) | `Dockerfile` in the repo root |
 
-1. **Render** — New -> Web Service -> connect this repo -> environment **Docker** -> Free instance.
-   When it is live, open `https://YOUR-API.onrender.com/swagger`.
-2. **Vercel** — New Project -> import this repo -> **Root Directory** = `vercel-mcp` ->
-   environment variable `HEARING_API_URL` = `https://YOUR-API.onrender.com/api` -> Deploy.
-3. The MCP address is `https://YOUR-PROJECT.vercel.app/mcp`. Test it:
+**Live demo:** https://hearing-assistant-api.onrender.com/
+**Swagger:** https://hearing-assistant-api.onrender.com/swagger
 
-```bash
-npx @modelcontextprotocol/inspector@latest --server-url https://YOUR-PROJECT.vercel.app/mcp --transport http
-```
+The Claude + MCP version (Layers 1 and 2) runs locally. See "Quick Start" at the top of this file. The online page is a simplified preview:
+`POST /api/ask` matches keywords in the question (battery, Bluetooth, maintenance, appointments, a code like `P001` or `D007`) and answers from the same database. It uses no AI model, so it costs nothing to run.
 
-4. Use it from Claude Code:
+### Steps on Render
 
-```bash
-claude mcp add --transport http hearing-remote https://YOUR-PROJECT.vercel.app/mcp
-```
+1. Render -> New -> Web Service -> connect this GitHub repo.
+2. Language **Docker**, branch `main`, Root Directory empty, instance type **Free ($0/month)**.
+3. Add one environment variable: **Key** `Urls`, **Value** `http://0.0.0.0:10000`.
+   - Why: `appsettings.json` sets `http://localhost:5000`, which only works inside the container. Render needs the app to listen on `0.0.0.0` and port `10000`. The environment variable overrides the file, so your local setup is unchanged.
+4. Click **Deploy web service**. The first build takes about 5 to 10 minutes. Wait for **Live**.
+5. Open `https://YOUR-SERVICE.onrender.com/` and `/swagger`.
 
-Notes:
-- Render's free tier sleeps when idle; the first request after a pause can take about 30 seconds.
+### Updating the live site
+
+Render has **Auto-Deploy: On Commit**. Every `git push` to `main` rebuilds and restarts the same service. No new service is needed.
+
+### Notes
+
+- Render's free tier sleeps after about 15 minutes. The first request after a pause can take up to a minute.
 - The SQLite file is recreated and re-seeded after a restart. This is fine for a demo.
-- The hosted MCP address has no login. Use it with synthetic demo data only.
+- The public page has no login. Use it with synthetic demo data only.
+
+### Deploy problems I hit
+
+| Problem | Cause | Fix |
+|---------|-------|-----|
+| "No open ports detected on 0.0.0.0" | `appsettings.json` made the app listen on `localhost:5000` only | Add the `Urls` environment variable above |
+| Build stuck on "Awaiting logs" | Render queue or a stuck build | Cancel, then Manual Deploy -> Deploy latest commit |
+| Render form defaults to $7/month | Paid plan preselected | Choose Free ($0/month) |
 
 ---
 
@@ -366,7 +375,7 @@ After MCP:   Human types English -> Claude -> MCP -> API -> Database
 - **Python MCP Server** (FastMCP, `mcp<2`)
 - **Claude AI** (Anthropic)
 - **Swagger / OpenAPI**
-- **Docker, Render, Vercel** (deployment)
+- **Docker, Render** (deployment)
 
 ---
 

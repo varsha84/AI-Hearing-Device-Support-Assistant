@@ -90,9 +90,11 @@ The main lesson: when a layer fails, test it on its own. First Swagger (Layer 3)
 ## Deployment in my own words
 
 - Vercel cannot run .NET, so the API goes to Render using the Dockerfile.
-- The MCP server goes to Vercel in an HTTP version (`vercel-mcp/`), and it calls the Render API.
-- Render's free tier sleeps when idle, so the first call can take about 30 seconds.
-- The hosted MCP address has no login, so only synthetic data should sit behind it.
+- Render needs the app to listen on `0.0.0.0:10000`. My `appsettings.json` said `localhost:5000`, so I added the environment variable `Urls` = `http://0.0.0.0:10000` on Render. Locally nothing changes.
+- A live Claude chat on the web needs a paid Anthropic API key (separate from Claude Pro). I chose a free option instead: a small `POST /api/ask` endpoint with keyword rules, plus a chat page in `wwwroot`. It is not real AI, so I say that clearly in the README. The real AI version runs locally with Claude Desktop and MCP.
+- Render auto-deploys on every `git push`, so the same service updates itself.
+- Render's free tier sleeps when idle, so the first call can take up to a minute.
+- The public page has no login, so only synthetic data should sit behind it.
 
 ---
 
