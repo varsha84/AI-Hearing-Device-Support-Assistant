@@ -33,7 +33,7 @@ This project lets an audiologist simply type the question. Claude picks the righ
 
 The answer comes from the database, not from the model's memory. You can verify it by calling the same endpoint in Swagger.
 
-<!-- Add a screenshot here when you have one: ![Claude answering a battery question](docs/images/low-battery.png) -->
+![Live demo](docs/images/live-demo.png)
 
 ---
 
